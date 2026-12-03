@@ -7,6 +7,14 @@ pgvector==0.4.*
 # Cereri HTTP (pentru Ollama si, mai tarziu, pentru URL-uri)
 requests==2.32.*
 
+# --- API web ---
+# FastAPI: framework pentru API-uri (genereaza si pagina de test /docs)
+fastapi>=0.115,<1
+# Uvicorn: serverul care ruleaza aplicatia FastAPI
+uvicorn[standard]>=0.30,<1
+# Necesar pentru upload de fisiere (formulare multipart)
+python-multipart>=0.0.9,<1
+
 # --- Extragerea textului (toate gratuite, ruleaza local) ---
 # PDF
 pypdf==6.*
