@@ -1,7 +1,8 @@
 """API-ul web al aplicatiei RAG.
 
 Pornire (din folderul backend):  uvicorn app.main:app --reload
-Pagina de test:                   http://localhost:8000/docs
+Interfata web:                    http://localhost:8000
+Pagina de test a API-ului:        http://localhost:8000/docs
 """
 import tempfile
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
 
 from app import repository
@@ -116,3 +118,9 @@ def ask(body: AskIn):
             for s in result.sources
         ],
     )
+
+
+# ---------- Interfata web ----------
+# Montata ULTIMA: rutele API de mai sus au prioritate; orice alta adresa cauta un fisier in static/.
+# html=True => "/" serveste automat index.html.
+app.mount("/", StaticFiles(directory=Path(__file__).with_name("static"), html=True), name="static")

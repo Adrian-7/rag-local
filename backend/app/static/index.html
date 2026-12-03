@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG local</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>RAG local</h1>
+    <span class="subtitle">Ollama + PostgreSQL/pgvector</span>
+  </header>
+
+  <main>
+    <!-- Coloana stanga: documentele -->
+    <aside class="panel">
+      <h2>Documente</h2>
+
+      <label id="dropzone" class="dropzone">
+        <input id="file-input" type="file" multiple accept=".txt,.md,.pdf,.docx" hidden>
+        <strong>Trage fișiere aici</strong>
+        <span>sau click pentru a alege (.txt, .md, .pdf, .docx)</span>
+      </label>
+
+      <form id="url-form" class="row">
+        <input id="url-input" type="url" placeholder="https://..." required>
+        <button type="submit">Adaugă URL</button>
+      </form>
+
+      <div id="status" class="status" hidden></div>
+
+      <ul id="doc-list" class="doc-list"></ul>
+    </aside>
+
+    <!-- Coloana dreapta: chat-ul -->
+    <section class="panel chat">
+      <h2>Întreabă</h2>
+      <div id="messages" class="messages">
+        <p class="hint">Încarcă un document, apoi pune o întrebare despre el.</p>
+      </div>
+      <form id="ask-form" class="row">
+        <input id="question" type="text" placeholder="Scrie întrebarea..." minlength="3" required autocomplete="off">
+        <button type="submit">Trimite</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
