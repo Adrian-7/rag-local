@@ -1,0 +1,4 @@
+# Conexiune la PostgreSQL (driverul oficial, versiunea 3)
+psycopg[binary]==3.2.*
+# Citeste variabilele din fisierul .env
+python-dotenv==1.1.*
