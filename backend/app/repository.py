@@ -60,6 +60,24 @@ def search(question: str, k: int = 5) -> list[SearchResult]:
     return [SearchResult(*row) for row in rows]
 
 
+def delete_by_source(source: str) -> int:
+    """Sterge toate documentele cu aceasta sursa. Intoarce cate au fost sterse."""
+    with get_connection() as conn:
+        return conn.execute("DELETE FROM documents WHERE source = %s", (source,)).rowcount
+
+
+def list_documents() -> list[tuple]:
+    """(id, source, source_type, title, numar_fragmente, created_at) pentru fiecare document."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT d.id, d.source, d.source_type, d.title, count(c.id), d.created_at
+            FROM documents d LEFT JOIN chunks c ON c.document_id = d.id
+            GROUP BY d.id ORDER BY d.id
+            """
+        ).fetchall()
+
+
 def delete_document(doc_id: int) -> None:
     """Sterge un document; fragmentele lui dispar automat (ON DELETE CASCADE)."""
     with get_connection() as conn:

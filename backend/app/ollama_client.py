@@ -14,15 +14,25 @@ QUERY_INSTRUCTION = (
 )
 
 
+EMBED_BATCH_SIZE = 16  # cate texte trimitem intr-o singura cerere
+
+
 def embed(texts: list[str]) -> list[list[float]]:
-    """Transforma o lista de texte intr-o lista de vectori (cate unul pentru fiecare text)."""
-    response = requests.post(
-        f"{OLLAMA_URL}/api/embed",
-        json={"model": EMBED_MODEL, "input": texts},
-        timeout=300,
-    )
-    response.raise_for_status()  # arunca eroare daca Ollama a raspuns cu 4xx/5xx
-    vectors = response.json()["embeddings"]
+    """Transforma o lista de texte intr-o lista de vectori (cate unul pentru fiecare text).
+
+    Trimitem in loturi de cate EMBED_BATCH_SIZE: un document mare poate avea sute de
+    fragmente, iar o singura cerere uriasa ar putea depasi timpul de asteptare.
+    """
+    vectors: list[list[float]] = []
+    for start in range(0, len(texts), EMBED_BATCH_SIZE):
+        batch = texts[start:start + EMBED_BATCH_SIZE]
+        response = requests.post(
+            f"{OLLAMA_URL}/api/embed",
+            json={"model": EMBED_MODEL, "input": batch},
+            timeout=300,
+        )
+        response.raise_for_status()  # arunca eroare daca Ollama a raspuns cu 4xx/5xx
+        vectors.extend(response.json()["embeddings"])
 
     if vectors and len(vectors[0]) != EMBED_DIM:
         raise ValueError(f"Modelul a dat {len(vectors[0])} dimensiuni, asteptam {EMBED_DIM}")
