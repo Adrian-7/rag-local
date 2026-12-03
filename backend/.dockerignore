@@ -1,0 +1,7 @@
+# Fisiere care NU se copiaza in imaginea Docker (o fac mai mica si mai sigura).
+__pycache__/
+*.pyc
+.venv/
+.env
+Dockerfile
+.dockerignore
