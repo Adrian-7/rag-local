@@ -115,7 +115,8 @@ function renderSources(sources) {
   details.append(el("summary", null, `Surse (${sources.length})`));
   sources.forEach((s, i) => {
     const box = el("div", "source");
-    box.append(el("div", "head", `[${i + 1}] ${s.source} · fragment ${s.chunk_index} · similaritate ${s.similarity.toFixed(2)}`));
+    const match = s.keyword_match ? " · conține cuvintele căutate" : "";
+    box.append(el("div", "head", `[${i + 1}] ${s.source} · fragment ${s.chunk_index} · similaritate ${s.similarity.toFixed(2)}${match}`));
     box.append(el("div", "text", s.content));
     details.append(box);
   });

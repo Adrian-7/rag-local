@@ -57,6 +57,7 @@ class SourceOut(BaseModel):
     source: str
     chunk_index: int
     similarity: float
+    keyword_match: bool = False
     content: str
 
 
@@ -115,16 +116,14 @@ def ask(body: AskIn):
     return AskOut(
         answer=result.answer,
         sources=[
-            SourceOut(source=s.source, chunk_index=s.chunk_index,
-                      similarity=round(s.similarity, 3), content=s.content)
-            for s in result.sources
+            _source_out(s) for s in result.sources
         ],
     )
 
 
 def _source_out(s) -> dict:
-    return SourceOut(source=s.source, chunk_index=s.chunk_index,
-                     similarity=round(s.similarity, 3), content=s.content).model_dump()
+    return SourceOut(source=s.source, chunk_index=s.chunk_index, similarity=round(s.similarity, 3),
+                     keyword_match=s.keyword_match, content=s.content).model_dump()
 
 
 @app.post("/ask/stream")

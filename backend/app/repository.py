@@ -2,6 +2,8 @@
 
 Tot SQL-ul pentru documente si fragmente sta aici, ca restul codului sa nu stie de tabele.
 """
+import re
+import unicodedata
 from dataclasses import dataclass
 
 import numpy as np
@@ -17,6 +19,8 @@ class SearchResult:
     chunk_index: int
     content: str
     similarity: float  # 1 = identic ca sens, 0 = fara legatura
+    keyword_match: bool = False  # True daca fragmentul contine cuvinte din intrebare
+    score: float = 0.0           # scorul combinat (RRF) dupa care se ordoneaza rezultatele
 
 
 def add_document(source: str, source_type: str, chunks: list[str], title: str | None = None) -> int:
@@ -39,8 +43,8 @@ def add_document(source: str, source_type: str, chunks: list[str], title: str | 
     return doc_id
 
 
-def search(question: str, k: int = 5) -> list[SearchResult]:
-    """Gaseste cele mai apropiate k fragmente de intrebare."""
+def search_vector(question: str, k: int = 5) -> list[SearchResult]:
+    """Doar cautare dupa sens (vectori). Pastrata pentru comparatie."""
     q = np.array(embed_query(question))
 
     with get_connection() as conn:
@@ -56,6 +60,79 @@ def search(question: str, k: int = 5) -> list[SearchResult]:
             LIMIT %s
             """,
             (q, q, k),
+        ).fetchall()
+    return [SearchResult(*row) for row in rows]
+
+
+# Cuvinte foarte dese care nu ajuta la cautare (scrise fara diacritice).
+STOPWORDS = set("""
+a ai al ale am ar are as au avea ca cand care cat cata cate cati ce cel cea cei cele cine cu cum
+da dar de deci despre din dintre dupa ea ei el ele era este eu fi fie fost iar ii il in inainte
+intre isi la lor lui mai ma mi ne nici noi nu o ori pe pentru prin sa sau se si spre sub sunt
+te tu un una unde unei unui va voi
+the of and or is are was what who when where how on to for
+""".split())
+
+CANDIDATES = 20  # cate rezultate aduce fiecare metoda inainte de combinare
+RRF_K = 60       # constanta standard din formula Reciprocal Rank Fusion
+
+
+def _strip_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+def keyword_query(question: str) -> str:
+    """Transforma intrebarea intr-o interogare full-text: cuvintele importante legate cu SAU.
+
+    "Ce inseamna codul ROSCI0065 din Delta?" -> "inseamna | codul | rosci0065 | delta"
+    """
+    words = re.findall(r"\w+", question.lower())
+    terms = [w for w in words if len(w) >= 2 and _strip_accents(w) not in STOPWORDS]
+    return " | ".join(dict.fromkeys(terms))  # dict.fromkeys = scoate dublurile, pastreaza ordinea
+
+
+def search(question: str, k: int = 5) -> list[SearchResult]:
+    """Cautare HIBRIDA: dupa sens (vectori) + dupa cuvinte exacte (full-text).
+
+    Cele doua liste se combina cu Reciprocal Rank Fusion (RRF):
+        scor = 1/(60 + locul in lista vectori) + 1/(60 + locul in lista cuvinte)
+    Un fragment bun in ambele liste urca sus; unul gasit doar de o metoda poate intra si el.
+    Folosim locul (rank), nu scorurile brute, pentru ca cele doua scoruri au scari diferite.
+    """
+    q = np.array(embed_query(question))
+    tsq = keyword_query(question)
+
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            WITH vec AS (           -- top N dupa sens
+                SELECT id, row_number() OVER (ORDER BY dist) AS rank
+                FROM (SELECT id, embedding <=> %(q)s AS dist
+                      FROM chunks ORDER BY dist LIMIT %(n)s) v
+            ),
+            kw AS (                 -- top N dupa cuvinte
+                SELECT id, row_number() OVER (ORDER BY score DESC) AS rank
+                FROM (SELECT id, ts_rank_cd(content_tsv, query) AS score
+                      FROM chunks, to_tsquery('simple', f_unaccent(%(tsq)s)) query
+                      WHERE %(tsq)s <> '' AND content_tsv @@ query
+                      ORDER BY score DESC LIMIT %(n)s) k
+            ),
+            fused AS (              -- RRF: unim cele doua liste
+                SELECT coalesce(vec.id, kw.id) AS id,
+                       coalesce(1.0 / (%(rrf)s + vec.rank), 0)
+                     + coalesce(1.0 / (%(rrf)s + kw.rank), 0) AS score,
+                       kw.id IS NOT NULL AS keyword_match
+                FROM vec FULL OUTER JOIN kw ON vec.id = kw.id
+            )
+            SELECT c.document_id, d.source, c.chunk_index, c.content,
+                   1 - (c.embedding <=> %(q)s) AS similarity, f.keyword_match, f.score
+            FROM fused f
+            JOIN chunks c ON c.id = f.id
+            JOIN documents d ON d.id = c.document_id
+            ORDER BY f.score DESC
+            LIMIT %(k)s
+            """,
+            {"q": q, "tsq": tsq, "n": CANDIDATES, "rrf": RRF_K, "k": k},
         ).fetchall()
     return [SearchResult(*row) for row in rows]
 

@@ -32,6 +32,15 @@ def test_fragmentele_slabe_sunt_ignorate(monkeypatch):
     assert "slab" not in primit["prompt"]  # modelul nu vede fragmentul slab
 
 
+def test_fragment_slab_dar_cu_cuvinte_exacte_este_pastrat(monkeypatch):
+    rar = fragment("brotacul verde de copac (Hyla arborea)", 0.1)
+    rar.keyword_match = True
+    monkeypatch.setattr(rag, "search", lambda q, k: [rar, fragment("fara legatura", 0.1)])
+    monkeypatch.setattr(rag, "chat", lambda system, user: "ok")
+
+    assert [s.content for s in rag.answer("Hyla arborea?").sources] == [rar.content]
+
+
 def test_fara_fragmente_nu_apeleaza_modelul(monkeypatch):
     monkeypatch.setattr(rag, "search", lambda q, k: [fragment("fara legatura", 0.05)])
 

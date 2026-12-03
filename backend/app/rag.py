@@ -47,7 +47,9 @@ NOT_FOUND = "Nu am gasit informatia in documente."
 
 
 def retrieve(question: str, k: int) -> list[SearchResult]:
-    return [f for f in search(question, k) if f.similarity >= MIN_SIMILARITY]
+    # Pastram fragmentul daca e apropiat ca sens SAU contine cuvinte exacte din intrebare
+    # (ex. un cod sau un nume rar, la care vectorii pot da o similaritate mica).
+    return [f for f in search(question, k) if f.similarity >= MIN_SIMILARITY or f.keyword_match]
 
 
 def answer_stream(question: str, k: int = 5) -> tuple[list[SearchResult], Iterator[str]]:

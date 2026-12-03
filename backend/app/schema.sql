@@ -25,3 +25,23 @@ CREATE TABLE IF NOT EXISTS chunks (
 -- vector_cosine_ops = comparam vectorii dupa distanta cosinus (unghiul dintre ei).
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx
     ON chunks USING hnsw (embedding vector_cosine_ops);
+
+-- ---------- Cautare dupa cuvinte (full-text search) ----------
+
+-- unaccent scoate diacriticele: "Dunării" -> "Dunarii", ca sa gasim si cand scriem fara diacritice.
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+-- Postgres cere ca o coloana generata sa foloseasca doar functii IMMUTABLE (acelasi rezultat mereu).
+-- unaccent() nu e marcata asa, deci o "impachetam" intr-o functie care este.
+CREATE OR REPLACE FUNCTION f_unaccent(text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+    AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
+
+-- tsvector = lista cuvintelor din fragment, pregatita pentru cautare.
+-- GENERATED ... STORED = Postgres o calculeaza singur la fiecare INSERT (si pentru randurile existente).
+-- 'simple' = fara stemming: pastram cuvintele exact (bun pentru nume, coduri, cifre).
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS content_tsv TSVECTOR
+    GENERATED ALWAYS AS (to_tsvector('simple', f_unaccent(lower(content)))) STORED;
+
+-- Index GIN: un "index invers" (cuvant -> fragmentele care il contin), ca la cuprinsul unei carti.
+CREATE INDEX IF NOT EXISTS chunks_content_tsv_idx ON chunks USING gin (content_tsv);

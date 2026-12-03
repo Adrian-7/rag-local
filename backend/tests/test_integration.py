@@ -57,3 +57,18 @@ def test_cautarea_gaseste_documentul(ingested_doc):
     assert ours, "documentul de test nu a fost gasit"
     assert ours[0].similarity > 0.5
     assert "Guido van Rossum" in ours[0].content
+
+
+def test_cautarea_hibrida_marcheaza_cuvintele_exacte(ingested_doc):
+    from app.repository import search
+
+    ours = [r for r in search("Guido van Rossum", k=10) if r.source == TEST_SOURCE]
+    assert ours and ours[0].keyword_match
+
+
+def test_cautarea_ignora_diacriticele(ingested_doc):
+    from app.repository import search
+
+    # PDF-ul scrie "lansata" fara diacritice; intrebam cu diacritice.
+    ours = [r for r in search("lansată", k=10) if r.source == TEST_SOURCE]
+    assert ours and ours[0].keyword_match
