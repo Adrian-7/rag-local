@@ -2,5 +2,7 @@
 psycopg[binary]==3.2.*
 # Citeste variabilele din fisierul .env
 python-dotenv==1.1.*
+# Il invata pe psycopg sa trimita/primeasca tipul "vector" (aduce si numpy)
+pgvector==0.4.*
 # Cereri HTTP (pentru Ollama si, mai tarziu, pentru URL-uri)
 requests==2.32.*

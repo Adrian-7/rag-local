@@ -1,12 +1,15 @@
 """Conexiunea la baza de date PostgreSQL."""
 import psycopg
+from pgvector.psycopg import register_vector
 
 from app.config import DATABASE_URL
 
 
 def get_connection() -> psycopg.Connection:
-    """Deschide o conexiune noua la Postgres."""
-    return psycopg.connect(DATABASE_URL)
+    """Deschide o conexiune noua la Postgres, care stie sa lucreze cu vectori."""
+    conn = psycopg.connect(DATABASE_URL)
+    register_vector(conn)  # de acum, un numpy.array se trimite ca tip "vector"
+    return conn
 
 
 if __name__ == "__main__":
