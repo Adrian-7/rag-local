@@ -4,7 +4,7 @@ Ollama ruleaza pe calculator ca un mic server web. Ii trimitem JSON, ne raspunde
 """
 import requests
 
-from app.config import EMBED_DIM, EMBED_MODEL, OLLAMA_URL
+from app.config import EMBED_DIM, EMBED_MODEL, LLM_MODEL, OLLAMA_URL
 
 # qwen3-embedding da rezultate mai bune daca intrebarea are in fata o instructiune.
 # Fragmentele de document se trimit fara instructiune.
@@ -32,6 +32,30 @@ def embed(texts: list[str]) -> list[list[float]]:
 def embed_query(question: str) -> list[float]:
     """Vectorul pentru o intrebare (cu instructiunea in fata)."""
     return embed([QUERY_INSTRUCTION + question])[0]
+
+
+def chat(system: str, user: str, temperature: float = 0.2) -> str:
+    """Trimite un mesaj la modelul de limbaj si intoarce raspunsul ca text.
+
+    system = regulile pentru model (cum sa se comporte)
+    user   = mesajul propriu-zis (intrebarea + fragmentele)
+    """
+    response = requests.post(
+        f"{OLLAMA_URL}/api/chat",
+        json={
+            "model": LLM_MODEL,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "stream": False,   # asteptam raspunsul complet, nu bucata cu bucata
+            "think": False,    # qwen3 poate "gandi cu voce tare"; oprit = mult mai rapid
+            "options": {"temperature": temperature},  # mic = raspunsuri mai sigure, mai putin inventive
+        },
+        timeout=600,
+    )
+    response.raise_for_status()
+    return response.json()["message"]["content"].strip()
 
 
 if __name__ == "__main__":
