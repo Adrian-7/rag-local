@@ -1,0 +1,7 @@
+# Biblioteci folosite doar la dezvoltare (nu intra in imaginea Docker).
+-r requirements.txt
+
+# Framework-ul de teste
+pytest>=8,<10
+# Necesar pentru TestClient din FastAPI (trimite cereri la API fara server pornit)
+httpx>=0.27,<1

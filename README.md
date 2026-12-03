@@ -58,3 +58,12 @@ docker compose up -d db
 cd backend
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
+
+## Teste
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+cd backend
+..\.venv\Scripts\python.exe -m pytest                        # toate testele
+..\.venv\Scripts\python.exe -m pytest -m "not integration"   # doar cele rapide, fara Postgres/Ollama
+```
