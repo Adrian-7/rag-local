@@ -134,22 +134,70 @@ async function ask(event) {
   const pending = addMessage("bot loading", "Caut în documente și formulez răspunsul...");
   const started = performance.now();
 
+  // Raspunsul are doua parti: textul (creste pe masura ce soseste) si sursele (la final).
+  const answerText = el("span");
+  let sources = [];
+  let firstToken = true;
+
   try {
-    const r = await api("/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, k: 4 }),
+    await streamAsk(question, (event) => {
+      if (event.type === "sources") {
+        sources = event.sources;
+        pending.textContent = "Formulez răspunsul...";
+      } else if (event.type === "token") {
+        if (firstToken) {
+          // Primul cuvant a sosit: inlocuim mesajul de asteptare cu textul raspunsului.
+          pending.classList.remove("loading");
+          pending.replaceChildren(answerText);
+          firstToken = false;
+        }
+        answerText.textContent += event.text;
+        $("messages").scrollTop = $("messages").scrollHeight;
+      } else if (event.type === "error") {
+        throw new Error(event.message);
+      }
     });
-    pending.classList.remove("loading");
-    pending.textContent = r.answer;
     pending.append(el("div", "meta", `(${((performance.now() - started) / 1000).toFixed(1)}s)`));
-    if (r.sources.length) pending.append(renderSources(r.sources));
+    if (sources.length) pending.append(renderSources(sources));
   } catch (e) {
     pending.classList.remove("loading");
     pending.textContent = `Eroare: ${e.message}`;
   }
   button.disabled = false;
   input.focus();
+}
+
+// Trimite intrebarea la /ask/stream si apeleaza onEvent pentru fiecare rand JSON primit.
+async function streamAsk(question, onEvent) {
+  const response = await fetch("/ask/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, k: 4 }),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail;
+    throw new Error(detail || `Eroare ${response.status}`);
+  }
+
+  // response.body e un "stream": il citim bucata cu bucata, nu tot deodata.
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    // O bucata primita poate contine mai multe randuri, sau doar jumatate de rand.
+    // Procesam randurile complete si pastram restul pentru data viitoare.
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (line.trim()) onEvent(JSON.parse(line));
+    }
+  }
 }
 
 // ---------- Drag & drop ----------

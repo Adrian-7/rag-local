@@ -2,6 +2,9 @@
 
 Ollama ruleaza pe calculator ca un mic server web. Ii trimitem JSON, ne raspunde cu JSON.
 """
+import json
+from collections.abc import Iterator
+
 import requests
 
 from app.config import EMBED_DIM, EMBED_MODEL, LLM_MODEL, OLLAMA_URL
@@ -52,20 +55,51 @@ def chat(system: str, user: str, temperature: float = 0.2) -> str:
     """
     response = requests.post(
         f"{OLLAMA_URL}/api/chat",
-        json={
-            "model": LLM_MODEL,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "stream": False,   # asteptam raspunsul complet, nu bucata cu bucata
-            "think": False,    # qwen3 poate "gandi cu voce tare"; oprit = mult mai rapid
-            "options": {"temperature": temperature},  # mic = raspunsuri mai sigure, mai putin inventive
-        },
+        json=_chat_payload(system, user, temperature, stream=False),
         timeout=600,
     )
     response.raise_for_status()
     return response.json()["message"]["content"].strip()
+
+
+def chat_stream(system: str, user: str, temperature: float = 0.2) -> Iterator[str]:
+    """La fel ca chat(), dar intoarce raspunsul bucata cu bucata, pe masura ce e generat.
+
+    Cu "stream": True, Ollama trimite cate un rand JSON pentru fiecare bucata de text:
+        {"message": {"content": "Dun"}, "done": false}
+        {"message": {"content": "ărea"}, "done": false}
+        ...
+        {"message": {"content": ""}, "done": true}
+    """
+    with requests.post(
+        f"{OLLAMA_URL}/api/chat",
+        json=_chat_payload(system, user, temperature, stream=True),
+        stream=True,  # requests nu mai asteapta tot raspunsul; il citim pe masura ce soseste
+        timeout=600,
+    ) as response:
+        response.raise_for_status()
+        for line in response.iter_lines():
+            if not line:
+                continue
+            data = json.loads(line)
+            piece = data.get("message", {}).get("content", "")
+            if piece:
+                yield piece  # "yield" = functia devine generator: da cate o valoare, pe rand
+            if data.get("done"):
+                break
+
+
+def _chat_payload(system: str, user: str, temperature: float, stream: bool) -> dict:
+    return {
+        "model": LLM_MODEL,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "stream": stream,
+        "think": False,    # qwen3 poate "gandi cu voce tare"; oprit = mult mai rapid
+        "options": {"temperature": temperature},  # mic = raspunsuri mai sigure, mai putin inventive
+    }
 
 
 if __name__ == "__main__":

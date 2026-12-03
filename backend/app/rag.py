@@ -1,7 +1,8 @@
 """RAG = Retrieval (cautare) + Augmented (adaugam context) + Generation (generam raspunsul)."""
+from collections.abc import Iterator
 from dataclasses import dataclass
 
-from app.ollama_client import chat
+from app.ollama_client import chat, chat_stream
 from app.repository import SearchResult, search
 
 SYSTEM_PROMPT = """Esti un asistent care raspunde DOAR pe baza fragmentelor primite.
@@ -31,15 +32,34 @@ def build_prompt(question: str, fragments: list[SearchResult]) -> str:
 
 def answer(question: str, k: int = 5) -> Answer:
     # 1. Retrieval: cautam fragmentele cele mai apropiate
-    fragments = [f for f in search(question, k) if f.similarity >= MIN_SIMILARITY]
+    fragments = retrieve(question, k)
     if not fragments:
-        return Answer("Nu am gasit informatia in documente.", [])
+        return Answer(NOT_FOUND, [])
 
     # 2. Augmented: construim promptul cu fragmentele
     prompt = build_prompt(question, fragments)
 
     # 3. Generation: modelul formuleaza raspunsul
     return Answer(chat(SYSTEM_PROMPT, prompt), fragments)
+
+
+NOT_FOUND = "Nu am gasit informatia in documente."
+
+
+def retrieve(question: str, k: int) -> list[SearchResult]:
+    return [f for f in search(question, k) if f.similarity >= MIN_SIMILARITY]
+
+
+def answer_stream(question: str, k: int = 5) -> tuple[list[SearchResult], Iterator[str]]:
+    """Ca answer(), dar raspunsul vine bucata cu bucata.
+
+    Intoarce (fragmente, generator_de_text): fragmentele le stim imediat,
+    textul soseste pe masura ce modelul il scrie.
+    """
+    fragments = retrieve(question, k)
+    if not fragments:
+        return [], iter([NOT_FOUND])
+    return fragments, chat_stream(SYSTEM_PROMPT, build_prompt(question, fragments))
 
 
 if __name__ == "__main__":

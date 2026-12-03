@@ -4,12 +4,14 @@ Pornire (din folderul backend):  uvicorn app.main:app --reload
 Interfata web:                    http://localhost:8000
 Pagina de test a API-ului:        http://localhost:8000/docs
 """
+import json
 import tempfile
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -17,7 +19,7 @@ from app import repository
 from app.extractors import EXTRACTORS
 from app.ingest import IngestResult, ingest
 from app.init_db import init_db
-from app.rag import answer
+from app.rag import answer, answer_stream
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -118,6 +120,33 @@ def ask(body: AskIn):
             for s in result.sources
         ],
     )
+
+
+def _source_out(s) -> dict:
+    return SourceOut(source=s.source, chunk_index=s.chunk_index,
+                     similarity=round(s.similarity, 3), content=s.content).model_dump()
+
+
+@app.post("/ask/stream")
+def ask_stream(body: AskIn):
+    """Raspunsul vine in timp real, ca NDJSON (cate un obiect JSON pe fiecare rand):
+
+        {"type": "sources", "sources": [...]}     <- o data, la inceput
+        {"type": "token", "text": "Dun"}          <- de mai multe ori
+        {"type": "done"}                          <- la final
+        {"type": "error", "message": "..."}       <- doar daca ceva crapa
+    """
+    def events():
+        try:
+            fragments, tokens = answer_stream(body.question, k=body.k)
+            yield json.dumps({"type": "sources", "sources": [_source_out(s) for s in fragments]}) + "\n"
+            for text in tokens:
+                yield json.dumps({"type": "token", "text": text}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "done"}) + "\n"
+        except Exception as e:  # raspunsul a inceput deja (cod 200), deci trimitem eroarea ca eveniment
+            yield json.dumps({"type": "error", "message": str(e)}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
 # ---------- Interfata web ----------
