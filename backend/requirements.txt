@@ -2,3 +2,5 @@
 psycopg[binary]==3.2.*
 # Citeste variabilele din fisierul .env
 python-dotenv==1.1.*
+# Cereri HTTP (pentru Ollama si, mai tarziu, pentru URL-uri)
+requests==2.32.*

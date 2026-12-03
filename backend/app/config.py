@@ -20,3 +20,10 @@ DATABASE_URL = (
     f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}"
     f"@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
 )
+
+# --- Ollama ---
+# "localhost" pe Windows; din Docker va fi "http://host.docker.internal:11434".
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "qwen3-embedding:0.6b")
+EMBED_DIM = 1024  # trebuie sa fie la fel ca VECTOR(1024) din schema.sql
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen3:1.7b")
