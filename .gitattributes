@@ -1,0 +1,5 @@
+# Fisierele binare nu trebuie modificate de git (fara conversie de sfarsit de rand).
+*.pdf  binary
+*.docx binary
+*.png  binary
+*.jpg  binary
