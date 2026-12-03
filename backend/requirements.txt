@@ -6,3 +6,11 @@ python-dotenv==1.1.*
 pgvector==0.4.*
 # Cereri HTTP (pentru Ollama si, mai tarziu, pentru URL-uri)
 requests==2.32.*
+
+# --- Extragerea textului (toate gratuite, ruleaza local) ---
+# PDF
+pypdf==6.*
+# Word (.docx)
+python-docx==1.*
+# Pagini web: scoate textul din HTML
+beautifulsoup4==4.*
